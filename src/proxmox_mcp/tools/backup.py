@@ -69,7 +69,7 @@ class BackupTools(ProxmoxTool):
             failures: list[str] = []
             offline_warnings: list[str] = []
             read_shared: set = set()
-            shared_failed: Dict[str, str] = {}
+            shared_failed: Dict[str, List[str]] = {}
             try:
                 nodes = _as_list(self.proxmox.nodes.get())
             except Exception as e:
@@ -122,14 +122,13 @@ class BackupTools(ProxmoxTool):
                         if shared:
                             read_shared.add(storage_name)
                             # Another node answered, so an earlier failure no longer leaves a gap.
-                            earlier = shared_failed.pop(storage_name, None)
-                            if earlier in failures:
+                            for earlier in shared_failed.pop(storage_name, ()):
                                 failures.remove(earlier)
                     except Exception:
                         failure = f"Unable to query backups in {storage_name} on node {node_name}"
                         failures.append(failure)
                         if shared:
-                            shared_failed[storage_name] = failure
+                            shared_failed.setdefault(storage_name, []).append(failure)
                         continue
 
             if not results:

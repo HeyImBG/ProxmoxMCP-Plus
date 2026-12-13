@@ -54,7 +54,7 @@ class ISOTools(ProxmoxTool):
         """Get storage content filtered by type across nodes/storages."""
         results = InventoryList()
         read_shared: set = set()
-        shared_failed: Dict[str, str] = {}
+        shared_failed: Dict[str, List[str]] = {}
         try:
             nodes = _as_list(self.proxmox.nodes.get())
         except Exception as e:
@@ -107,14 +107,13 @@ class ISOTools(ProxmoxTool):
                     if shared:
                         read_shared.add(storage_name)
                         # Another node answered, so an earlier failure no longer leaves a gap.
-                        earlier = shared_failed.pop(storage_name, None)
-                        if earlier in results.warnings:
+                        for earlier in shared_failed.pop(storage_name, ()):
                             results.warnings.remove(earlier)
                 except Exception as error:
                     warning = _log_safe(storage_name) + ": " + _log_safe(error)
                     results.warnings.append(warning)
                     if shared:
-                        shared_failed[storage_name] = warning
+                        shared_failed.setdefault(storage_name, []).append(warning)
 
         if not results and results.warnings:
             raise RuntimeError("Storage content inventory is unavailable: " + "; ".join(results.warnings))
